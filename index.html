@@ -1,0 +1,1258 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Xiangqi - Browser Local</title>
+    <style>
+      :root {
+        font-family: "Segoe UI", Arial, sans-serif;
+        color: #1d1d1d;
+        background: #f4ecdc;
+        --cell-size: min(calc((100vw - 120px) / 9), calc((100vh - 48px) / 10));
+      }
+
+      body {
+        margin: 0;
+      }
+
+      .app {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        min-height: 100vh;
+        padding: 10px;
+        box-sizing: border-box;
+      }
+
+      .board-wrap {
+        position: relative;
+        display: inline-block;
+      }
+
+      .fx-layer {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 6;
+        overflow: hidden;
+      }
+
+      .start-btn {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        z-index: 120;
+        padding: 22px 56px;
+        font-size: 28px;
+        font-weight: 800;
+        color: #fff;
+        background: #1faa4b;
+        border: none;
+        border-radius: 16px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+        cursor: pointer;
+      }
+
+      .start-btn:active {
+        transform: translate(-50%, -50%) scale(0.97);
+      }
+
+      .reset-btn {
+        flex: 0 0 auto;
+        width: 58px;
+        height: 58px;
+        border-radius: 50%;
+        border: none;
+        background: #d12f2f;
+        color: #fff;
+        font-size: 19px;
+        font-weight: 700;
+        cursor: pointer;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+      }
+
+      .reset-btn:active {
+        transform: scale(0.94);
+      }
+
+      .reset-btn[hidden],
+      .start-btn[hidden] {
+        display: none;
+      }
+
+      .move-streak {
+        position: absolute;
+        transform-origin: left center;
+        border-radius: 999px;
+        background: linear-gradient(to right, rgba(47, 125, 225, 0), rgba(47, 125, 225, 0.9));
+        box-shadow: 0 0 10px rgba(47, 125, 225, 0.7);
+        pointer-events: none;
+        opacity: 0.95;
+        transition: opacity 0.6s ease;
+      }
+
+      .move-streak.fade {
+        opacity: 0;
+      }
+
+      .move-ghost {
+        position: absolute;
+        pointer-events: none;
+        margin: 0;
+      }
+
+      .board {
+        display: grid;
+        grid-template-columns: repeat(9, var(--cell-size));
+        grid-template-rows: repeat(10, var(--cell-size));
+        background-color: #e89b34;
+        background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%209%2010'%20preserveAspectRatio%3D'none'%3E%3Cg%20fill%3D'none'%20stroke%3D'%235a2e0c'%20stroke-width%3D'0.035'%20stroke-linecap%3D'round'%3E%3Cline%20x1%3D'0.5'%20y1%3D'0.5'%20x2%3D'8.5'%20y2%3D'0.5'%2F%3E%3Cline%20x1%3D'0.5'%20y1%3D'1.5'%20x2%3D'8.5'%20y2%3D'1.5'%2F%3E%3Cline%20x1%3D'0.5'%20y1%3D'2.5'%20x2%3D'8.5'%20y2%3D'2.5'%2F%3E%3Cline%20x1%3D'0.5'%20y1%3D'3.5'%20x2%3D'8.5'%20y2%3D'3.5'%2F%3E%3Cline%20x1%3D'0.5'%20y1%3D'4.5'%20x2%3D'8.5'%20y2%3D'4.5'%2F%3E%3Cline%20x1%3D'0.5'%20y1%3D'5.5'%20x2%3D'8.5'%20y2%3D'5.5'%2F%3E%3Cline%20x1%3D'0.5'%20y1%3D'6.5'%20x2%3D'8.5'%20y2%3D'6.5'%2F%3E%3Cline%20x1%3D'0.5'%20y1%3D'7.5'%20x2%3D'8.5'%20y2%3D'7.5'%2F%3E%3Cline%20x1%3D'0.5'%20y1%3D'8.5'%20x2%3D'8.5'%20y2%3D'8.5'%2F%3E%3Cline%20x1%3D'0.5'%20y1%3D'9.5'%20x2%3D'8.5'%20y2%3D'9.5'%2F%3E%3Cline%20x1%3D'0.5'%20y1%3D'0.5'%20x2%3D'0.5'%20y2%3D'9.5'%2F%3E%3Cline%20x1%3D'8.5'%20y1%3D'0.5'%20x2%3D'8.5'%20y2%3D'9.5'%2F%3E%3Cline%20x1%3D'1.5'%20y1%3D'0.5'%20x2%3D'1.5'%20y2%3D'4.5'%2F%3E%3Cline%20x1%3D'1.5'%20y1%3D'5.5'%20x2%3D'1.5'%20y2%3D'9.5'%2F%3E%3Cline%20x1%3D'2.5'%20y1%3D'0.5'%20x2%3D'2.5'%20y2%3D'4.5'%2F%3E%3Cline%20x1%3D'2.5'%20y1%3D'5.5'%20x2%3D'2.5'%20y2%3D'9.5'%2F%3E%3Cline%20x1%3D'3.5'%20y1%3D'0.5'%20x2%3D'3.5'%20y2%3D'4.5'%2F%3E%3Cline%20x1%3D'3.5'%20y1%3D'5.5'%20x2%3D'3.5'%20y2%3D'9.5'%2F%3E%3Cline%20x1%3D'4.5'%20y1%3D'0.5'%20x2%3D'4.5'%20y2%3D'4.5'%2F%3E%3Cline%20x1%3D'4.5'%20y1%3D'5.5'%20x2%3D'4.5'%20y2%3D'9.5'%2F%3E%3Cline%20x1%3D'5.5'%20y1%3D'0.5'%20x2%3D'5.5'%20y2%3D'4.5'%2F%3E%3Cline%20x1%3D'5.5'%20y1%3D'5.5'%20x2%3D'5.5'%20y2%3D'9.5'%2F%3E%3Cline%20x1%3D'6.5'%20y1%3D'0.5'%20x2%3D'6.5'%20y2%3D'4.5'%2F%3E%3Cline%20x1%3D'6.5'%20y1%3D'5.5'%20x2%3D'6.5'%20y2%3D'9.5'%2F%3E%3Cline%20x1%3D'7.5'%20y1%3D'0.5'%20x2%3D'7.5'%20y2%3D'4.5'%2F%3E%3Cline%20x1%3D'7.5'%20y1%3D'5.5'%20x2%3D'7.5'%20y2%3D'9.5'%2F%3E%3Cline%20x1%3D'3.5'%20y1%3D'0.5'%20x2%3D'5.5'%20y2%3D'2.5'%2F%3E%3Cline%20x1%3D'5.5'%20y1%3D'0.5'%20x2%3D'3.5'%20y2%3D'2.5'%2F%3E%3Cline%20x1%3D'3.5'%20y1%3D'7.5'%20x2%3D'5.5'%20y2%3D'9.5'%2F%3E%3Cline%20x1%3D'5.5'%20y1%3D'7.5'%20x2%3D'3.5'%20y2%3D'9.5'%2F%3E%3Cline%20x1%3D'1.24'%20y1%3D'2.24'%20x2%3D'1.4'%20y2%3D'2.24'%2F%3E%3Cline%20x1%3D'1.24'%20y1%3D'2.24'%20x2%3D'1.24'%20y2%3D'2.4'%2F%3E%3Cline%20x1%3D'1.6'%20y1%3D'2.24'%20x2%3D'1.76'%20y2%3D'2.24'%2F%3E%3Cline%20x1%3D'1.76'%20y1%3D'2.24'%20x2%3D'1.76'%20y2%3D'2.4'%2F%3E%3Cline%20x1%3D'1.24'%20y1%3D'2.76'%20x2%3D'1.4'%20y2%3D'2.76'%2F%3E%3Cline%20x1%3D'1.24'%20y1%3D'2.6'%20x2%3D'1.24'%20y2%3D'2.76'%2F%3E%3Cline%20x1%3D'1.6'%20y1%3D'2.76'%20x2%3D'1.76'%20y2%3D'2.76'%2F%3E%3Cline%20x1%3D'1.76'%20y1%3D'2.6'%20x2%3D'1.76'%20y2%3D'2.76'%2F%3E%3Cline%20x1%3D'7.24'%20y1%3D'2.24'%20x2%3D'7.4'%20y2%3D'2.24'%2F%3E%3Cline%20x1%3D'7.24'%20y1%3D'2.24'%20x2%3D'7.24'%20y2%3D'2.4'%2F%3E%3Cline%20x1%3D'7.6'%20y1%3D'2.24'%20x2%3D'7.76'%20y2%3D'2.24'%2F%3E%3Cline%20x1%3D'7.76'%20y1%3D'2.24'%20x2%3D'7.76'%20y2%3D'2.4'%2F%3E%3Cline%20x1%3D'7.24'%20y1%3D'2.76'%20x2%3D'7.4'%20y2%3D'2.76'%2F%3E%3Cline%20x1%3D'7.24'%20y1%3D'2.6'%20x2%3D'7.24'%20y2%3D'2.76'%2F%3E%3Cline%20x1%3D'7.6'%20y1%3D'2.76'%20x2%3D'7.76'%20y2%3D'2.76'%2F%3E%3Cline%20x1%3D'7.76'%20y1%3D'2.6'%20x2%3D'7.76'%20y2%3D'2.76'%2F%3E%3Cline%20x1%3D'1.24'%20y1%3D'7.24'%20x2%3D'1.4'%20y2%3D'7.24'%2F%3E%3Cline%20x1%3D'1.24'%20y1%3D'7.24'%20x2%3D'1.24'%20y2%3D'7.4'%2F%3E%3Cline%20x1%3D'1.6'%20y1%3D'7.24'%20x2%3D'1.76'%20y2%3D'7.24'%2F%3E%3Cline%20x1%3D'1.76'%20y1%3D'7.24'%20x2%3D'1.76'%20y2%3D'7.4'%2F%3E%3Cline%20x1%3D'1.24'%20y1%3D'7.76'%20x2%3D'1.4'%20y2%3D'7.76'%2F%3E%3Cline%20x1%3D'1.24'%20y1%3D'7.6'%20x2%3D'1.24'%20y2%3D'7.76'%2F%3E%3Cline%20x1%3D'1.6'%20y1%3D'7.76'%20x2%3D'1.76'%20y2%3D'7.76'%2F%3E%3Cline%20x1%3D'1.76'%20y1%3D'7.6'%20x2%3D'1.76'%20y2%3D'7.76'%2F%3E%3Cline%20x1%3D'7.24'%20y1%3D'7.24'%20x2%3D'7.4'%20y2%3D'7.24'%2F%3E%3Cline%20x1%3D'7.24'%20y1%3D'7.24'%20x2%3D'7.24'%20y2%3D'7.4'%2F%3E%3Cline%20x1%3D'7.6'%20y1%3D'7.24'%20x2%3D'7.76'%20y2%3D'7.24'%2F%3E%3Cline%20x1%3D'7.76'%20y1%3D'7.24'%20x2%3D'7.76'%20y2%3D'7.4'%2F%3E%3Cline%20x1%3D'7.24'%20y1%3D'7.76'%20x2%3D'7.4'%20y2%3D'7.76'%2F%3E%3Cline%20x1%3D'7.24'%20y1%3D'7.6'%20x2%3D'7.24'%20y2%3D'7.76'%2F%3E%3Cline%20x1%3D'7.6'%20y1%3D'7.76'%20x2%3D'7.76'%20y2%3D'7.76'%2F%3E%3Cline%20x1%3D'7.76'%20y1%3D'7.6'%20x2%3D'7.76'%20y2%3D'7.76'%2F%3E%3Cline%20x1%3D'0.6'%20y1%3D'3.24'%20x2%3D'0.76'%20y2%3D'3.24'%2F%3E%3Cline%20x1%3D'0.76'%20y1%3D'3.24'%20x2%3D'0.76'%20y2%3D'3.4'%2F%3E%3Cline%20x1%3D'0.6'%20y1%3D'3.76'%20x2%3D'0.76'%20y2%3D'3.76'%2F%3E%3Cline%20x1%3D'0.76'%20y1%3D'3.6'%20x2%3D'0.76'%20y2%3D'3.76'%2F%3E%3Cline%20x1%3D'2.24'%20y1%3D'3.24'%20x2%3D'2.4'%20y2%3D'3.24'%2F%3E%3Cline%20x1%3D'2.24'%20y1%3D'3.24'%20x2%3D'2.24'%20y2%3D'3.4'%2F%3E%3Cline%20x1%3D'2.6'%20y1%3D'3.24'%20x2%3D'2.76'%20y2%3D'3.24'%2F%3E%3Cline%20x1%3D'2.76'%20y1%3D'3.24'%20x2%3D'2.76'%20y2%3D'3.4'%2F%3E%3Cline%20x1%3D'2.24'%20y1%3D'3.76'%20x2%3D'2.4'%20y2%3D'3.76'%2F%3E%3Cline%20x1%3D'2.24'%20y1%3D'3.6'%20x2%3D'2.24'%20y2%3D'3.76'%2F%3E%3Cline%20x1%3D'2.6'%20y1%3D'3.76'%20x2%3D'2.76'%20y2%3D'3.76'%2F%3E%3Cline%20x1%3D'2.76'%20y1%3D'3.6'%20x2%3D'2.76'%20y2%3D'3.76'%2F%3E%3Cline%20x1%3D'4.24'%20y1%3D'3.24'%20x2%3D'4.4'%20y2%3D'3.24'%2F%3E%3Cline%20x1%3D'4.24'%20y1%3D'3.24'%20x2%3D'4.24'%20y2%3D'3.4'%2F%3E%3Cline%20x1%3D'4.6'%20y1%3D'3.24'%20x2%3D'4.76'%20y2%3D'3.24'%2F%3E%3Cline%20x1%3D'4.76'%20y1%3D'3.24'%20x2%3D'4.76'%20y2%3D'3.4'%2F%3E%3Cline%20x1%3D'4.24'%20y1%3D'3.76'%20x2%3D'4.4'%20y2%3D'3.76'%2F%3E%3Cline%20x1%3D'4.24'%20y1%3D'3.6'%20x2%3D'4.24'%20y2%3D'3.76'%2F%3E%3Cline%20x1%3D'4.6'%20y1%3D'3.76'%20x2%3D'4.76'%20y2%3D'3.76'%2F%3E%3Cline%20x1%3D'4.76'%20y1%3D'3.6'%20x2%3D'4.76'%20y2%3D'3.76'%2F%3E%3Cline%20x1%3D'6.24'%20y1%3D'3.24'%20x2%3D'6.4'%20y2%3D'3.24'%2F%3E%3Cline%20x1%3D'6.24'%20y1%3D'3.24'%20x2%3D'6.24'%20y2%3D'3.4'%2F%3E%3Cline%20x1%3D'6.6'%20y1%3D'3.24'%20x2%3D'6.76'%20y2%3D'3.24'%2F%3E%3Cline%20x1%3D'6.76'%20y1%3D'3.24'%20x2%3D'6.76'%20y2%3D'3.4'%2F%3E%3Cline%20x1%3D'6.24'%20y1%3D'3.76'%20x2%3D'6.4'%20y2%3D'3.76'%2F%3E%3Cline%20x1%3D'6.24'%20y1%3D'3.6'%20x2%3D'6.24'%20y2%3D'3.76'%2F%3E%3Cline%20x1%3D'6.6'%20y1%3D'3.76'%20x2%3D'6.76'%20y2%3D'3.76'%2F%3E%3Cline%20x1%3D'6.76'%20y1%3D'3.6'%20x2%3D'6.76'%20y2%3D'3.76'%2F%3E%3Cline%20x1%3D'8.24'%20y1%3D'3.24'%20x2%3D'8.4'%20y2%3D'3.24'%2F%3E%3Cline%20x1%3D'8.24'%20y1%3D'3.24'%20x2%3D'8.24'%20y2%3D'3.4'%2F%3E%3Cline%20x1%3D'8.24'%20y1%3D'3.76'%20x2%3D'8.4'%20y2%3D'3.76'%2F%3E%3Cline%20x1%3D'8.24'%20y1%3D'3.6'%20x2%3D'8.24'%20y2%3D'3.76'%2F%3E%3Cline%20x1%3D'0.6'%20y1%3D'6.24'%20x2%3D'0.76'%20y2%3D'6.24'%2F%3E%3Cline%20x1%3D'0.76'%20y1%3D'6.24'%20x2%3D'0.76'%20y2%3D'6.4'%2F%3E%3Cline%20x1%3D'0.6'%20y1%3D'6.76'%20x2%3D'0.76'%20y2%3D'6.76'%2F%3E%3Cline%20x1%3D'0.76'%20y1%3D'6.6'%20x2%3D'0.76'%20y2%3D'6.76'%2F%3E%3Cline%20x1%3D'2.24'%20y1%3D'6.24'%20x2%3D'2.4'%20y2%3D'6.24'%2F%3E%3Cline%20x1%3D'2.24'%20y1%3D'6.24'%20x2%3D'2.24'%20y2%3D'6.4'%2F%3E%3Cline%20x1%3D'2.6'%20y1%3D'6.24'%20x2%3D'2.76'%20y2%3D'6.24'%2F%3E%3Cline%20x1%3D'2.76'%20y1%3D'6.24'%20x2%3D'2.76'%20y2%3D'6.4'%2F%3E%3Cline%20x1%3D'2.24'%20y1%3D'6.76'%20x2%3D'2.4'%20y2%3D'6.76'%2F%3E%3Cline%20x1%3D'2.24'%20y1%3D'6.6'%20x2%3D'2.24'%20y2%3D'6.76'%2F%3E%3Cline%20x1%3D'2.6'%20y1%3D'6.76'%20x2%3D'2.76'%20y2%3D'6.76'%2F%3E%3Cline%20x1%3D'2.76'%20y1%3D'6.6'%20x2%3D'2.76'%20y2%3D'6.76'%2F%3E%3Cline%20x1%3D'4.24'%20y1%3D'6.24'%20x2%3D'4.4'%20y2%3D'6.24'%2F%3E%3Cline%20x1%3D'4.24'%20y1%3D'6.24'%20x2%3D'4.24'%20y2%3D'6.4'%2F%3E%3Cline%20x1%3D'4.6'%20y1%3D'6.24'%20x2%3D'4.76'%20y2%3D'6.24'%2F%3E%3Cline%20x1%3D'4.76'%20y1%3D'6.24'%20x2%3D'4.76'%20y2%3D'6.4'%2F%3E%3Cline%20x1%3D'4.24'%20y1%3D'6.76'%20x2%3D'4.4'%20y2%3D'6.76'%2F%3E%3Cline%20x1%3D'4.24'%20y1%3D'6.6'%20x2%3D'4.24'%20y2%3D'6.76'%2F%3E%3Cline%20x1%3D'4.6'%20y1%3D'6.76'%20x2%3D'4.76'%20y2%3D'6.76'%2F%3E%3Cline%20x1%3D'4.76'%20y1%3D'6.6'%20x2%3D'4.76'%20y2%3D'6.76'%2F%3E%3Cline%20x1%3D'6.24'%20y1%3D'6.24'%20x2%3D'6.4'%20y2%3D'6.24'%2F%3E%3Cline%20x1%3D'6.24'%20y1%3D'6.24'%20x2%3D'6.24'%20y2%3D'6.4'%2F%3E%3Cline%20x1%3D'6.6'%20y1%3D'6.24'%20x2%3D'6.76'%20y2%3D'6.24'%2F%3E%3Cline%20x1%3D'6.76'%20y1%3D'6.24'%20x2%3D'6.76'%20y2%3D'6.4'%2F%3E%3Cline%20x1%3D'6.24'%20y1%3D'6.76'%20x2%3D'6.4'%20y2%3D'6.76'%2F%3E%3Cline%20x1%3D'6.24'%20y1%3D'6.6'%20x2%3D'6.24'%20y2%3D'6.76'%2F%3E%3Cline%20x1%3D'6.6'%20y1%3D'6.76'%20x2%3D'6.76'%20y2%3D'6.76'%2F%3E%3Cline%20x1%3D'6.76'%20y1%3D'6.6'%20x2%3D'6.76'%20y2%3D'6.76'%2F%3E%3Cline%20x1%3D'8.24'%20y1%3D'6.24'%20x2%3D'8.4'%20y2%3D'6.24'%2F%3E%3Cline%20x1%3D'8.24'%20y1%3D'6.24'%20x2%3D'8.24'%20y2%3D'6.4'%2F%3E%3Cline%20x1%3D'8.24'%20y1%3D'6.76'%20x2%3D'8.4'%20y2%3D'6.76'%2F%3E%3Cline%20x1%3D'8.24'%20y1%3D'6.6'%20x2%3D'8.24'%20y2%3D'6.76'%2F%3E%3C%2Fg%3E%3Cg%20fill%3D'%236e3a16'%20font-family%3D'KaiTi%2CSTKaiti%2CSimSun%2Cserif'%20font-weight%3D'700'%20font-size%3D'0.62'%20text-anchor%3D'middle'%3E%3Ctext%20x%3D'2.5'%20y%3D'5.0'%20dominant-baseline%3D'central'%20letter-spacing%3D'0.12'%3E%E6%A5%9A%E6%B2%B3%3C%2Ftext%3E%3Ctext%20x%3D'6.5'%20y%3D'5.0'%20dominant-baseline%3D'central'%20letter-spacing%3D'0.12'%3E%E6%BC%A2%E7%95%8C%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+        background-size: 100% 100%;
+        background-repeat: no-repeat;
+        border: 10px solid #6e3a16;
+        box-shadow: inset 0 0 0 2px #c06a22, 0 8px 24px rgba(0, 0, 0, 0.35);
+        position: relative;
+        touch-action: manipulation;
+        user-select: none;
+      }
+
+      .cell {
+        border: none;
+        background: transparent;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-width: var(--cell-size);
+        min-height: var(--cell-size);
+        padding: 0;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      .cell.selected {
+        outline: 3px solid #2f7de1;
+        outline-offset: -3px;
+      }
+
+      .cell.legal {
+        background: rgba(46, 125, 50, 0.25);
+      }
+
+      .piece {
+        width: calc(var(--cell-size) * 0.84);
+        height: calc(var(--cell-size) * 0.84);
+        border-radius: 50%;
+        border: 2px solid #2c2c2c;
+        background: #f7ecd2;
+        box-shadow: inset 0 0 0 2.5px currentColor, 0 2px 3px rgba(0, 0, 0, 0.3);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        font-size: calc(var(--cell-size) * 0.46);
+      }
+
+      .piece.red {
+        color: #c1272d;
+      }
+
+      .piece.black {
+        color: #1a1a1a;
+      }
+
+      .panel {
+        background: #fff;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        padding: 12px;
+        margin-bottom: 10px;
+      }
+
+      .status {
+        margin: 6px 0 0;
+      }
+
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 8px;
+      }
+
+      .controls label {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 14px;
+      }
+
+      button,
+      select {
+        padding: 8px 10px;
+        font-size: 16px;
+      }
+
+      button {
+        cursor: pointer;
+      }
+
+      ol {
+        max-height: 320px;
+        overflow: auto;
+        margin: 0;
+        padding-left: 20px;
+      }
+
+      .note {
+        font-size: 13px;
+        color: #4f4f4f;
+      }
+
+      @media (max-width: 980px) {
+        :root {
+          --cell-size: min(calc((100vw - 120px) / 9), calc((100vh - 48px) / 10));
+        }
+
+        .app {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (pointer: coarse) {
+        .app {
+          gap: 20px;
+          padding: 18px;
+        }
+
+        .panel {
+          border-radius: 12px;
+          padding: 14px;
+        }
+
+        .piece {
+          border-width: 2px;
+        }
+
+        button,
+        select {
+          min-height: 44px;
+        }
+      }
+      /* Turn notification toast */
+      .toast {
+        position: fixed;
+        top: 18px;
+        left: 50%;
+        transform: translateX(-50%) translateY(-20px);
+        background: #2f7de1;
+        color: #fff;
+        padding: 12px 22px;
+        border-radius: 999px;
+        font-size: 17px;
+        font-weight: 700;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.25s ease, transform 0.25s ease;
+        z-index: 50;
+      }
+
+      .toast.show {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+      }
+
+      /* Winner modal */
+      .modal-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.55);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 100;
+        padding: 20px;
+      }
+
+      .modal-overlay[hidden] {
+        display: none;
+      }
+
+      .modal-card {
+        background: #fff;
+        border-radius: 16px;
+        padding: 36px 40px;
+        max-width: 440px;
+        width: 100%;
+        text-align: center;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+        animation: pop 0.25s ease;
+      }
+
+      @keyframes pop {
+        from { transform: scale(0.85); opacity: 0; }
+        to { transform: scale(1); opacity: 1; }
+      }
+
+      .modal-card h2 {
+        margin: 0 0 8px;
+        font-size: 34px;
+      }
+
+      .modal-card .winner-sub {
+        margin: 0 0 24px;
+        font-size: 18px;
+        color: #4f4f4f;
+      }
+
+      .modal-card button {
+        font-size: 18px;
+        padding: 12px 28px;
+        border-radius: 10px;
+        border: none;
+        background: #2f7de1;
+        color: #fff;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="app">
+      <div class="board-wrap">
+        <div id="board" class="board"></div>
+        <div id="fxLayer" class="fx-layer"></div>
+      </div>
+      <button id="resetBtn" class="reset-btn" type="button" aria-label="重置" title="重置" style="visibility: hidden;">重置</button>
+    </main>
+
+    <button id="startBtn" class="start-btn" type="button">開始</button>
+
+    <div id="turnToast" class="toast" role="status" aria-live="polite"></div>
+
+    <div id="winnerModal" class="modal-overlay" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="winnerTitle">
+        <h2 id="winnerTitle"></h2>
+        <p id="winnerSubtitle" class="winner-sub"></p>
+        <button id="modalNewGame" type="button">New Game</button>
+      </div>
+    </div>
+
+    <script>
+      const BOARD_WIDTH = 9;
+      const BOARD_HEIGHT = 10;
+
+      const pieceText = {
+        red: { general: "帥", advisor: "仕", elephant: "相", horse: "傌", chariot: "俥", cannon: "炮", soldier: "兵" },
+        black: {
+          general: "將",
+          advisor: "士",
+          elephant: "象",
+          horse: "馬",
+          chariot: "車",
+          cannon: "砲",
+          soldier: "卒"
+        }
+      };
+
+      const boardEl = document.getElementById("board");
+      const fxLayerEl = document.getElementById("fxLayer");
+      const startBtnEl = document.getElementById("startBtn");
+      const resetBtnEl = document.getElementById("resetBtn");
+      const turnToastEl = document.getElementById("turnToast");
+      const winnerModalEl = document.getElementById("winnerModal");
+      const winnerTitleEl = document.getElementById("winnerTitle");
+      const winnerSubtitleEl = document.getElementById("winnerSubtitle");
+      const modalNewGameEl = document.getElementById("modalNewGame");
+
+      let game = createInitialGameState("red");
+      let selected = null;
+      let humanSide = "red";
+      let difficulty = "hard";
+      let aiThinking = false;
+      let gameStarted = false;
+      let gameOverNotified = false;
+      let lastNotifiedTurn = null;
+
+      const pieceValue = {
+        general: 10000,
+        chariot: 500,
+        cannon: 350,
+        horse: 300,
+        elephant: 150,
+        advisor: 150,
+        soldier: 100
+      };
+
+      const aiByDifficulty = {
+        easy: { thinkDelayMs: 120 },
+        medium: { maxDepth: 4, timeMs: 500, thinkDelayMs: 120 },
+        hard: { maxDepth: 6, timeMs: 2200, thinkDelayMs: 120 }
+      };
+
+      function getAiConfig() {
+        return aiByDifficulty[difficulty] || aiByDifficulty.medium;
+      }
+
+      function cloneBoard(board) {
+        return board.map((row) => row.map((piece) => (piece ? { ...piece } : null)));
+      }
+
+      function createInitialBoard() {
+        const board = Array.from({ length: BOARD_HEIGHT }, () => Array.from({ length: BOARD_WIDTH }, () => null));
+        const place = (x, y, type, side) => (board[y][x] = { type, side });
+
+        place(0, 0, "chariot", "black");
+        place(1, 0, "horse", "black");
+        place(2, 0, "elephant", "black");
+        place(3, 0, "advisor", "black");
+        place(4, 0, "general", "black");
+        place(5, 0, "advisor", "black");
+        place(6, 0, "elephant", "black");
+        place(7, 0, "horse", "black");
+        place(8, 0, "chariot", "black");
+        place(1, 2, "cannon", "black");
+        place(7, 2, "cannon", "black");
+        place(0, 3, "soldier", "black");
+        place(2, 3, "soldier", "black");
+        place(4, 3, "soldier", "black");
+        place(6, 3, "soldier", "black");
+        place(8, 3, "soldier", "black");
+
+        place(0, 9, "chariot", "red");
+        place(1, 9, "horse", "red");
+        place(2, 9, "elephant", "red");
+        place(3, 9, "advisor", "red");
+        place(4, 9, "general", "red");
+        place(5, 9, "advisor", "red");
+        place(6, 9, "elephant", "red");
+        place(7, 9, "horse", "red");
+        place(8, 9, "chariot", "red");
+        place(1, 7, "cannon", "red");
+        place(7, 7, "cannon", "red");
+        place(0, 6, "soldier", "red");
+        place(2, 6, "soldier", "red");
+        place(4, 6, "soldier", "red");
+        place(6, 6, "soldier", "red");
+        place(8, 6, "soldier", "red");
+        return board;
+      }
+
+      function isInsideBoard(pos) {
+        return pos.x >= 0 && pos.x < BOARD_WIDTH && pos.y >= 0 && pos.y < BOARD_HEIGHT;
+      }
+
+      function samePos(a, b) {
+        return a.x === b.x && a.y === b.y;
+      }
+
+      function inPalace(side, pos) {
+        if (pos.x < 3 || pos.x > 5) return false;
+        return side === "red" ? pos.y >= 7 && pos.y <= 9 : pos.y >= 0 && pos.y <= 2;
+      }
+
+      function hasCrossedRiver(side, y) {
+        return side === "red" ? y <= 4 : y >= 5;
+      }
+
+      function getPiece(board, pos) {
+        if (!board[pos.y]) return null;
+        return typeof board[pos.y][pos.x] === "undefined" ? null : board[pos.y][pos.x];
+      }
+
+      function lineIsClear(board, from, to) {
+        if (from.x === to.x) {
+          const minY = Math.min(from.y, to.y);
+          const maxY = Math.max(from.y, to.y);
+          for (let y = minY + 1; y < maxY; y += 1) if (board[y][from.x]) return false;
+          return true;
+        }
+        if (from.y === to.y) {
+          const minX = Math.min(from.x, to.x);
+          const maxX = Math.max(from.x, to.x);
+          for (let x = minX + 1; x < maxX; x += 1) if (board[from.y][x]) return false;
+          return true;
+        }
+        return false;
+      }
+
+      function findGeneral(board, side) {
+        for (let y = 0; y < BOARD_HEIGHT; y += 1) {
+          for (let x = 0; x < BOARD_WIDTH; x += 1) {
+            const piece = board[y][x];
+            if (piece && piece.type === "general" && piece.side === side) return { x, y };
+          }
+        }
+        return null;
+      }
+
+      function addMoveIfValid(board, side, from, to, out) {
+        if (!isInsideBoard(to)) return;
+        const target = getPiece(board, to);
+        if (!target || target.side !== side) out.push({ from, to });
+      }
+
+      function generateSlidingMoves(board, from, side) {
+        const dirs = [
+          { x: 1, y: 0 },
+          { x: -1, y: 0 },
+          { x: 0, y: 1 },
+          { x: 0, y: -1 }
+        ];
+        const out = [];
+        for (const d of dirs) {
+          let x = from.x + d.x;
+          let y = from.y + d.y;
+          while (isInsideBoard({ x, y })) {
+            const target = board[y][x];
+            if (!target) out.push({ from, to: { x, y } });
+            else {
+              if (target.side !== side) out.push({ from, to: { x, y } });
+              break;
+            }
+            x += d.x;
+            y += d.y;
+          }
+        }
+        return out;
+      }
+
+      function generateCannonMoves(board, from, side) {
+        const dirs = [
+          { x: 1, y: 0 },
+          { x: -1, y: 0 },
+          { x: 0, y: 1 },
+          { x: 0, y: -1 }
+        ];
+        const out = [];
+        for (const d of dirs) {
+          let x = from.x + d.x;
+          let y = from.y + d.y;
+          let jumped = false;
+          while (isInsideBoard({ x, y })) {
+            const target = board[y][x];
+            if (!jumped) {
+              if (!target) out.push({ from, to: { x, y } });
+              else jumped = true;
+            } else if (target) {
+              if (target.side !== side) out.push({ from, to: { x, y } });
+              break;
+            }
+            x += d.x;
+            y += d.y;
+          }
+        }
+        return out;
+      }
+
+      function generatePseudoLegalMoves(board, from) {
+        if (!isInsideBoard(from)) return [];
+        const piece = getPiece(board, from);
+        if (!piece) return [];
+        const side = piece.side;
+        const out = [];
+
+        switch (piece.type) {
+          case "general": {
+            const deltas = [
+              { x: 1, y: 0 },
+              { x: -1, y: 0 },
+              { x: 0, y: 1 },
+              { x: 0, y: -1 }
+            ];
+            for (const d of deltas) {
+              const to = { x: from.x + d.x, y: from.y + d.y };
+              if (inPalace(side, to)) addMoveIfValid(board, side, from, to, out);
+            }
+            const enemyGeneral = findGeneral(board, side === "red" ? "black" : "red");
+            if (enemyGeneral && enemyGeneral.x === from.x && lineIsClear(board, from, enemyGeneral)) {
+              out.push({ from, to: enemyGeneral });
+            }
+            break;
+          }
+          case "advisor": {
+            const deltas = [
+              { x: 1, y: 1 },
+              { x: 1, y: -1 },
+              { x: -1, y: 1 },
+              { x: -1, y: -1 }
+            ];
+            for (const d of deltas) {
+              const to = { x: from.x + d.x, y: from.y + d.y };
+              if (inPalace(side, to)) addMoveIfValid(board, side, from, to, out);
+            }
+            break;
+          }
+          case "elephant": {
+            const deltas = [
+              { x: 2, y: 2 },
+              { x: 2, y: -2 },
+              { x: -2, y: 2 },
+              { x: -2, y: -2 }
+            ];
+            for (const d of deltas) {
+              const to = { x: from.x + d.x, y: from.y + d.y };
+              if (!isInsideBoard(to)) continue;
+              if (side === "red" && to.y < 5) continue;
+              if (side === "black" && to.y > 4) continue;
+              const eye = { x: from.x + d.x / 2, y: from.y + d.y / 2 };
+              if (getPiece(board, eye)) continue;
+              addMoveIfValid(board, side, from, to, out);
+            }
+            break;
+          }
+          case "horse": {
+            const candidates = [
+              { leg: { x: 0, y: -1 }, to: { x: -1, y: -2 } },
+              { leg: { x: 0, y: -1 }, to: { x: 1, y: -2 } },
+              { leg: { x: 0, y: 1 }, to: { x: -1, y: 2 } },
+              { leg: { x: 0, y: 1 }, to: { x: 1, y: 2 } },
+              { leg: { x: -1, y: 0 }, to: { x: -2, y: -1 } },
+              { leg: { x: -1, y: 0 }, to: { x: -2, y: 1 } },
+              { leg: { x: 1, y: 0 }, to: { x: 2, y: -1 } },
+              { leg: { x: 1, y: 0 }, to: { x: 2, y: 1 } }
+            ];
+            for (const c of candidates) {
+              const leg = { x: from.x + c.leg.x, y: from.y + c.leg.y };
+              if (!isInsideBoard(leg) || getPiece(board, leg)) continue;
+              const to = { x: from.x + c.to.x, y: from.y + c.to.y };
+              addMoveIfValid(board, side, from, to, out);
+            }
+            break;
+          }
+          case "chariot":
+            return generateSlidingMoves(board, from, side);
+          case "cannon":
+            return generateCannonMoves(board, from, side);
+          case "soldier": {
+            const forward = side === "red" ? -1 : 1;
+            addMoveIfValid(board, side, from, { x: from.x, y: from.y + forward }, out);
+            if (hasCrossedRiver(side, from.y)) {
+              addMoveIfValid(board, side, from, { x: from.x - 1, y: from.y }, out);
+              addMoveIfValid(board, side, from, { x: from.x + 1, y: from.y }, out);
+            }
+            break;
+          }
+          default:
+            break;
+        }
+        return out;
+      }
+
+      function applyMoveUnchecked(board, move) {
+        const next = cloneBoard(board);
+        const moving = next[move.from.y][move.from.x];
+        next[move.from.y][move.from.x] = null;
+        next[move.to.y][move.to.x] = moving;
+        return next;
+      }
+
+      function areGeneralsFacing(board) {
+        const red = findGeneral(board, "red");
+        const black = findGeneral(board, "black");
+        if (!red || !black || red.x !== black.x) return false;
+        return lineIsClear(board, red, black);
+      }
+
+      function isSquareAttacked(board, target, bySide) {
+        for (let y = 0; y < BOARD_HEIGHT; y += 1) {
+          for (let x = 0; x < BOARD_WIDTH; x += 1) {
+            const piece = board[y][x];
+            if (!piece || piece.side !== bySide) continue;
+            const moves = generatePseudoLegalMoves(board, { x, y });
+            if (moves.some((m) => samePos(m.to, target))) return true;
+          }
+        }
+        return false;
+      }
+
+      function isSideInCheck(board, side) {
+        const general = findGeneral(board, side);
+        if (!general) return true;
+        const enemy = side === "red" ? "black" : "red";
+        return isSquareAttacked(board, general, enemy);
+      }
+
+      function generateLegalMovesForSide(board, side) {
+        const out = [];
+        for (let y = 0; y < BOARD_HEIGHT; y += 1) {
+          for (let x = 0; x < BOARD_WIDTH; x += 1) {
+            const piece = board[y][x];
+            if (!piece || piece.side !== side) continue;
+            const pseudo = generatePseudoLegalMoves(board, { x, y });
+            for (const move of pseudo) {
+              const next = applyMoveUnchecked(board, move);
+              if (areGeneralsFacing(next)) continue;
+              if (!isSideInCheck(next, side)) out.push(move);
+            }
+          }
+        }
+        return out;
+      }
+
+      function evaluateStatus(state) {
+        const legal = generateLegalMovesForSide(state.board, state.turn);
+        if (legal.length > 0) {
+          const check = isSideInCheck(state.board, state.turn);
+          return { ...state, status: check ? "check" : "ongoing", winner: null };
+        }
+        const inCheck = isSideInCheck(state.board, state.turn);
+        if (inCheck) {
+          return { ...state, status: "checkmate", winner: state.turn === "red" ? "black" : "red" };
+        }
+        return { ...state, status: "stalemate", winner: null };
+      }
+
+      function createInitialGameState(startingSide) {
+        return evaluateStatus({
+          board: createInitialBoard(),
+          turn: startingSide,
+          status: "ongoing",
+          winner: null
+        });
+      }
+
+      function applyMove(state, move) {
+        const legalMoves = generateLegalMovesForSide(state.board, state.turn);
+        const legal = legalMoves.some((m) => samePos(m.from, move.from) && samePos(m.to, move.to));
+        if (!legal) throw new Error("Illegal move");
+        const board = cloneBoard(state.board);
+        board[move.to.y][move.to.x] = board[move.from.y][move.from.x];
+        board[move.from.y][move.from.x] = null;
+        const next = evaluateStatus({
+          board,
+          turn: state.turn === "red" ? "black" : "red",
+          status: "ongoing",
+          winner: null
+        });
+        return next;
+      }
+
+      function coord(pos) {
+        return `${pos.x},${pos.y}`;
+      }
+
+      function oppositeSide(side) {
+        return side === "red" ? "black" : "red";
+      }
+
+      // ---- Stronger AI: alpha-beta minimax with iterative deepening ----
+      // Piece-square tables (from Red's perspective; Black mirrors vertically).
+      // These let the engine value good squares, not just raw material.
+      const PST = {
+        soldier: [
+          [  0,  3,  6,  9, 12,  9,  6,  3,  0],
+          [ 18, 36, 56, 80,120, 80, 56, 36, 18],
+          [ 14, 26, 42, 60, 80, 60, 42, 26, 14],
+          [ 10, 20, 30, 34, 40, 34, 30, 20, 10],
+          [  6, 12, 18, 18, 20, 18, 18, 12,  6],
+          [  2,  0,  8,  0,  8,  0,  8,  0,  2],
+          [  0,  0,  0,  0,  0,  0,  0,  0,  0],
+          [  0,  0,  0,  0,  0,  0,  0,  0,  0],
+          [  0,  0,  0,  0,  0,  0,  0,  0,  0],
+          [  0,  0,  0,  0,  0,  0,  0,  0,  0]
+        ],
+        horse: [
+          [  4,  8, 16, 12,  4, 12, 16,  8,  4],
+          [  4, 10, 28, 16,  8, 16, 28, 10,  4],
+          [ 12, 14, 16, 20, 18, 20, 16, 14, 12],
+          [  8, 24, 18, 24, 20, 24, 18, 24,  8],
+          [  6, 16, 14, 18, 16, 18, 14, 16,  6],
+          [  6, 12, 14, 16, 16, 16, 14, 12,  6],
+          [  4,  6, 12, 12, 12, 12, 12,  6,  4],
+          [  2,  6,  4, 10,  4, 10,  4,  6,  2],
+          [  0,  2,  4,  4, -2,  4,  4,  2,  0],
+          [  0, -4,  0,  0,  0,  0,  0, -4,  0]
+        ],
+        cannon: [
+          [  6,  4,  0,-10,-12,-10,  0,  4,  6],
+          [  2,  2,  0, -4,-14, -4,  0,  2,  2],
+          [  2,  2,  0,-10, -8,-10,  0,  2,  2],
+          [  0,  0, -2,  4, 10,  4, -2,  0,  0],
+          [  0,  0,  0,  2,  8,  2,  0,  0,  0],
+          [ -2,  0,  4,  2,  6,  2,  4,  0, -2],
+          [  0,  0,  0,  2,  4,  2,  0,  0,  0],
+          [  4,  0,  8,  6, 10,  6,  8,  0,  4],
+          [  0,  2,  4,  6,  6,  6,  4,  2,  0],
+          [  0,  0,  2,  6,  6,  6,  2,  0,  0]
+        ],
+        chariot: [
+          [ 14, 14, 12, 18, 16, 18, 12, 14, 14],
+          [ 16, 20, 18, 24, 26, 24, 18, 20, 16],
+          [ 12, 16, 14, 20, 24, 20, 14, 16, 12],
+          [ 12, 18, 16, 22, 22, 22, 16, 18, 12],
+          [ 12, 14, 12, 18, 18, 18, 12, 14, 12],
+          [ 12, 16, 14, 20, 20, 20, 14, 16, 12],
+          [  6, 10,  8, 14, 14, 14,  8, 10,  6],
+          [  4,  8,  6, 14, 12, 14,  6,  8,  4],
+          [  8,  4,  8, 16,  8, 16,  8,  4,  8],
+          [ -2, 10,  6, 14, 12, 14,  6, 10, -2]
+        ],
+        advisor: [
+          [0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],
+          [0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],
+          [0,0,0,0,0,0,0,0,0],[0,0,0,3,0,3,0,0,0],[0,0,0,0,6,0,0,0,0],
+          [0,0,0,3,0,3,0,0,0]
+        ],
+        elephant: [
+          [0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],
+          [0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,2,0,0,0,2,0,0],
+          [0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[2,0,0,0,3,0,0,0,2],
+          [0,0,0,0,0,0,0,0,0]
+        ],
+        general: [
+          [0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],
+          [0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],
+          [0,0,0,0,0,0,0,0,0],[0,0,0,1,2,1,0,0,0],[0,0,0,2,2,2,0,0,0],
+          [0,0,0,1,0,1,0,0,0]
+        ]
+      };
+
+      const MATE = 100000;
+      let searchAborted = false;
+
+      function pstValue(piece, x, y) {
+        const table = PST[piece.type];
+        if (!table) return 0;
+        return piece.side === "red" ? table[y][x] : table[BOARD_HEIGHT - 1 - y][x];
+      }
+
+      function evaluatePosition(board, side) {
+        // Positive = good for `side`. Both generals are always present at
+        // evaluated leaves (captures end the line), so their value cancels.
+        let score = 0;
+        for (let y = 0; y < BOARD_HEIGHT; y += 1) {
+          for (let x = 0; x < BOARD_WIDTH; x += 1) {
+            const piece = board[y][x];
+            if (!piece) continue;
+            const v = (pieceValue[piece.type] || 0) + pstValue(piece, x, y);
+            score += piece.side === side ? v : -v;
+          }
+        }
+        return score;
+      }
+
+      function makeMove(board, move) {
+        const captured = board[move.to.y][move.to.x];
+        board[move.to.y][move.to.x] = board[move.from.y][move.from.x];
+        board[move.from.y][move.from.x] = null;
+        return captured;
+      }
+
+      function unmakeMove(board, move, captured) {
+        board[move.from.y][move.from.x] = board[move.to.y][move.to.x];
+        board[move.to.y][move.to.x] = captured;
+      }
+
+      function generatePseudoMovesForSide(board, side) {
+        const out = [];
+        for (let y = 0; y < BOARD_HEIGHT; y += 1) {
+          for (let x = 0; x < BOARD_WIDTH; x += 1) {
+            const piece = board[y][x];
+            if (!piece || piece.side !== side) continue;
+            const moves = generatePseudoLegalMoves(board, { x, y });
+            for (const m of moves) out.push(m);
+          }
+        }
+        return out;
+      }
+
+      function orderMoves(board, moves) {
+        // MVV-LVA: high-value captures by low-value attackers first, so
+        // alpha-beta prunes far more of the tree.
+        for (const m of moves) {
+          const victim = board[m.to.y][m.to.x];
+          const attacker = board[m.from.y][m.from.x];
+          m.order = victim ? (pieceValue[victim.type] || 0) * 16 - (pieceValue[attacker.type] || 0) : 0;
+        }
+        moves.sort((a, b) => b.order - a.order);
+      }
+
+      function negamax(board, side, depth, alpha, beta, deadline) {
+        if (searchAborted) return 0;
+        if (performance.now() > deadline) { searchAborted = true; return 0; }
+        if (depth <= 0) return evaluatePosition(board, side);
+
+        const moves = generatePseudoMovesForSide(board, side);
+        if (!moves.length) return -MATE;
+        orderMoves(board, moves);
+
+        let best = -Infinity;
+        for (const move of moves) {
+          const captured = makeMove(board, move);
+          if (captured && captured.type === "general") {
+            // Capturing the enemy general wins outright; prefer sooner wins.
+            unmakeMove(board, move, captured);
+            return MATE + depth;
+          }
+          const score = -negamax(board, oppositeSide(side), depth - 1, -beta, -alpha, deadline);
+          unmakeMove(board, move, captured);
+          if (searchAborted) return 0;
+          if (score > best) best = score;
+          if (best > alpha) alpha = best;
+          if (alpha >= beta) break;
+        }
+        return best;
+      }
+
+      function chooseBestAIMove(state, side) {
+        const legalMoves = generateLegalMovesForSide(state.board, side);
+        if (!legalMoves.length) return null;
+        if (legalMoves.length === 1) return legalMoves[0];
+        if (difficulty === "easy") {
+          const captures = legalMoves.filter((move) => Boolean(state.board[move.to.y][move.to.x]));
+          const pool = captures.length && Math.random() < 0.65 ? captures : legalMoves;
+          return pool[Math.floor(Math.random() * pool.length)];
+        }
+
+        const config = getAiConfig();
+        const board = cloneBoard(state.board);
+        const deadline = performance.now() + config.timeMs;
+
+        orderMoves(board, legalMoves);
+        let bestMove = legalMoves[0];
+        let prevBest = null;
+
+        // Iterative deepening: search depth 1, 2, 3... keeping the best move
+        // from the last fully completed depth until the time budget runs out.
+        for (let depth = 1; depth <= config.maxDepth; depth += 1) {
+          searchAborted = false;
+          const ordered = prevBest
+            ? [prevBest, ...legalMoves.filter((m) => m !== prevBest)]
+            : legalMoves;
+          let alpha = -Infinity;
+          let localBest = null;
+          let localBestScore = -Infinity;
+          for (const move of ordered) {
+            const captured = makeMove(board, move);
+            let score;
+            if (captured && captured.type === "general") {
+              score = MATE + depth;
+            } else {
+              score = -negamax(board, oppositeSide(side), depth - 1, -Infinity, -alpha, deadline);
+            }
+            unmakeMove(board, move, captured);
+            if (searchAborted) break;
+            if (score > localBestScore) {
+              localBestScore = score;
+              localBest = move;
+            }
+            if (score > alpha) alpha = score;
+          }
+          if (searchAborted) break;
+          if (localBest) {
+            bestMove = localBest;
+            prevBest = localBest;
+          }
+          if (localBestScore >= MATE) break;
+        }
+
+        return bestMove;
+      }
+
+      function maybeMakeAIMove() {
+        if (aiThinking) return;
+        if (!gameStarted) return;
+        if (game.status === "checkmate" || game.status === "stalemate") return;
+        const aiSide = oppositeSide(humanSide);
+        if (game.turn !== aiSide) return;
+        aiThinking = true;
+        const config = getAiConfig();
+        window.setTimeout(() => {
+          let move = null;
+          try {
+            move = chooseBestAIMove(game, aiSide);
+          } catch (err) {
+            move = null;
+          }
+          if (!move) {
+            aiThinking = false;
+            render();
+            return;
+          }
+          // Slide the piece to its destination, leaving a streak that marks
+          // the path, then commit the move to the game state.
+          animateMove(move.from, move.to, () => {
+            try {
+              game = applyMove(game, move);
+            } catch (err) {
+              /* ignore */
+            }
+            aiThinking = false;
+            render();
+          });
+        }, config.thinkDelayMs);
+      }
+
+      function animateMove(from, to, done) {
+        const fromCell = boardEl.querySelector(`[data-x="${from.x}"][data-y="${from.y}"]`);
+        const toCell = boardEl.querySelector(`[data-x="${to.x}"][data-y="${to.y}"]`);
+        const pieceEl = fromCell ? fromCell.querySelector(".piece") : null;
+        if (!fromCell || !toCell || !pieceEl) {
+          done();
+          return;
+        }
+
+        const base = fxLayerEl.getBoundingClientRect();
+        const fr = fromCell.getBoundingClientRect();
+        const tr = toCell.getBoundingClientRect();
+        const fx = fr.left + fr.width / 2 - base.left;
+        const fy = fr.top + fr.height / 2 - base.top;
+        const tx = tr.left + tr.width / 2 - base.left;
+        const ty = tr.top + tr.height / 2 - base.top;
+        const dx = tx - fx;
+        const dy = ty - fy;
+        const dist = Math.hypot(dx, dy);
+        const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+        const pw = pieceEl.offsetWidth;
+        const thickness = Math.max(4, pw * 0.16);
+
+        const streak = document.createElement("div");
+        streak.className = "move-streak";
+        streak.style.left = fx + "px";
+        streak.style.top = fy - thickness / 2 + "px";
+        streak.style.width = dist + "px";
+        streak.style.height = thickness + "px";
+        streak.style.transform = `rotate(${angle}deg)`;
+        fxLayerEl.appendChild(streak);
+
+        const ghost = document.createElement("div");
+        ghost.className = "piece " + (pieceEl.classList.contains("black") ? "black" : "red") + " move-ghost";
+        ghost.textContent = pieceEl.textContent;
+        ghost.style.left = fx - pw / 2 + "px";
+        ghost.style.top = fy - pw / 2 + "px";
+        fxLayerEl.appendChild(ghost);
+        pieceEl.style.visibility = "hidden";
+
+        const duration = 750;
+        ghost.style.transition = `transform ${duration}ms cubic-bezier(0.4, 0.1, 0.2, 1)`;
+        requestAnimationFrame(() => {
+          ghost.style.transform = `translate(${dx}px, ${dy}px)`;
+        });
+
+        window.setTimeout(() => {
+          ghost.remove();
+          done();
+          // The streak stays on the board to mark the AI's last move; it is
+          // cleared by clearStreaks() once the human plays a reply.
+        }, duration);
+      }
+
+      function clearStreaks() {
+        fxLayerEl.querySelectorAll(".move-streak").forEach((s) => {
+          s.classList.add("fade");
+          window.setTimeout(() => s.remove(), 650);
+        });
+      }
+
+      function updateControls() {
+        startBtnEl.hidden = gameStarted;
+        resetBtnEl.style.visibility = gameStarted ? "visible" : "hidden";
+      }
+
+      function render() {
+        updateControls();
+
+        const legalTargets = selected
+          ? generateLegalMovesForSide(game.board, game.turn)
+              .filter((m) => samePos(m.from, selected))
+              .map((m) => coord(m.to))
+          : [];
+
+        const cells = [];
+        for (let y = 0; y < BOARD_HEIGHT; y += 1) {
+          for (let x = 0; x < BOARD_WIDTH; x += 1) {
+            const piece = game.board[y][x];
+            const isSelected = selected && selected.x === x && selected.y === y;
+            const isLegal = legalTargets.includes(`${x},${y}`);
+            const riverClass = y === 4 ? " river-top" : y === 5 ? " river-bottom" : "";
+            cells.push(`
+              <button class="cell${riverClass}${isSelected ? " selected" : ""}${isLegal ? " legal" : ""}" data-x="${x}" data-y="${y}" type="button" aria-label="Column ${
+                x + 1
+              } Row ${y + 1}">
+                ${
+                  piece
+                    ? `<span class="piece ${piece.side}" title="${piece.side} ${piece.type}">${pieceText[piece.side][piece.type]}</span>`
+                    : ""
+                }
+              </button>
+            `);
+          }
+        }
+        boardEl.innerHTML = cells.join("");
+        notifyGameOverIfNeeded();
+        maybeAnnounceTurn();
+      }
+
+      function trySelectOrMove(pos) {
+        if (aiThinking) return;
+        if (!gameStarted) return;
+        if (game.status === "checkmate" || game.status === "stalemate") return;
+        if (game.turn !== humanSide) return;
+        const piece = game.board[pos.y][pos.x];
+        const allLegal = generateLegalMovesForSide(game.board, game.turn);
+        const selectedLegal = selected ? allLegal.filter((m) => samePos(m.from, selected)) : [];
+
+        if (!selected) {
+          if (piece && piece.side === game.turn) selected = pos;
+          return;
+        }
+
+        if (samePos(selected, pos)) {
+          selected = null;
+          return;
+        }
+
+        const move = selectedLegal.find((m) => samePos(m.to, pos));
+        if (move) {
+          try {
+            game = applyMove(game, move);
+            clearStreaks();
+          } catch (err) {
+            /* ignore illegal */
+          }
+          selected = null;
+          return;
+        }
+
+        if (piece && piece.side === game.turn) selected = pos;
+        else selected = null;
+      }
+
+      boardEl.addEventListener("click", (event) => {
+        const target = event.target.closest(".cell");
+        if (!target) return;
+        const x = Number(target.dataset.x);
+        const y = Number(target.dataset.y);
+        trySelectOrMove({ x, y });
+        render();
+        maybeMakeAIMove();
+      });
+
+      startBtnEl.addEventListener("click", () => {
+        gameStarted = true;
+        gameOverNotified = false;
+        lastNotifiedTurn = null;
+        render();
+        maybeMakeAIMove();
+      });
+
+      function resetGame() {
+        game = createInitialGameState("red");
+        selected = null;
+        gameStarted = false;
+        gameOverNotified = false;
+        aiThinking = false;
+        lastNotifiedTurn = null;
+        winnerModalEl.hidden = true;
+        turnToastEl.classList.remove("show");
+        fxLayerEl.innerHTML = "";
+        render();
+      }
+
+      resetBtnEl.addEventListener("click", resetGame);
+
+      let toastTimer = null;
+      let audioCtx = null;
+
+      function playMoveSound() {
+        // Short two-note chime via Web Audio (no audio file needed). The
+        // context is created lazily so it is unlocked by the user's first click.
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          if (!audioCtx) audioCtx = new Ctx();
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(880, now);
+          osc.frequency.setValueAtTime(1174.7, now + 0.09);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(0.25, now + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+          osc.connect(gain).connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.24);
+        } catch (e) {
+          /* ignore audio errors (e.g. autoplay restrictions) */
+        }
+      }
+
+      // iOS / iPadOS blocks audio until it is started inside a user gesture.
+      // Unlock the AudioContext on the first touch/click so later move chimes
+      // (which fire from timers, not gestures) are allowed to play.
+      function unlockAudio() {
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          if (!audioCtx) audioCtx = new Ctx();
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          const buffer = audioCtx.createBuffer(1, 1, 22050);
+          const src = audioCtx.createBufferSource();
+          src.buffer = buffer;
+          src.connect(audioCtx.destination);
+          src.start(0);
+        } catch (e) {
+          /* ignore */
+        }
+      }
+
+      document.addEventListener("touchend", unlockAudio, { once: true });
+      document.addEventListener("pointerdown", unlockAudio, { once: true });
+      document.addEventListener("mousedown", unlockAudio, { once: true });
+
+      function showTurnToast(text) {
+        turnToastEl.textContent = text;
+        turnToastEl.classList.add("show");
+        if (toastTimer) window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(() => {
+          turnToastEl.classList.remove("show");
+        }, 2200);
+      }
+
+      function maybeAnnounceTurn() {
+        if (!gameStarted) return;
+        if (game.status === "checkmate" || game.status === "stalemate") return;
+        if (game.turn === humanSide && lastNotifiedTurn !== humanSide) {
+          showTurnToast("Your move");
+          playMoveSound();
+        }
+        lastNotifiedTurn = game.turn;
+      }
+
+      function showWinnerModal() {
+        let title;
+        let subtitle;
+        if (game.status === "checkmate") {
+          const youWon = game.winner === humanSide;
+          title = youWon ? "You win!" : "You lose";
+          subtitle = `${game.winner.toUpperCase()} wins by checkmate.`;
+        } else {
+          title = "Draw";
+          subtitle = "Stalemate - no legal moves remain.";
+        }
+        winnerTitleEl.textContent = title;
+        winnerSubtitleEl.textContent = subtitle;
+        winnerModalEl.hidden = false;
+      }
+
+      function notifyGameOverIfNeeded() {
+        if (!gameStarted || gameOverNotified) return;
+        if (game.status !== "checkmate" && game.status !== "stalemate") return;
+        gameOverNotified = true;
+        showWinnerModal();
+      }
+
+      modalNewGameEl.addEventListener("click", resetGame);
+      render();
+    </script>
+  </body>
+</html>
